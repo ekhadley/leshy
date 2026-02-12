@@ -3,7 +3,7 @@ name = "leshy"
 version = "0.1.0"
 description = "Interactive token explorer for TransformerLens models"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 dependencies = [
     "flask",
 ]
