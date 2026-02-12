@@ -6,9 +6,9 @@ from leshy import explore
 
 #%%
 
-# MODEL_NAME = "qwen2.5-1.5b-instruct"
+MODEL_NAME = "qwen2.5-1.5b-instruct"
 # MODEL_NAME = "gemma-2-2b-it"
-MODEL_NAME = "meta-llama/Llama-3.2-1B-Instruct"
+# MODEL_NAME = "meta-llama/Llama-3.2-1B-Instruct"
 model = HookedTransformer.from_pretrained(
     MODEL_NAME,
     device="cuda",
