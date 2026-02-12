@@ -9,10 +9,10 @@ class TokenNode:
     id: int
     token_id: int
     token_str: str
-    top5_token_ids: list[int] = field(default_factory=list)
-    top5_token_strs: list[str] = field(default_factory=list)
-    top5_logits: list[float] = field(default_factory=list)
-    top5_probs: list[float] = field(default_factory=list)
+    topk_token_ids: list[int] = field(default_factory=list)
+    topk_token_strs: list[str] = field(default_factory=list)
+    topk_logits: list[float] = field(default_factory=list)
+    topk_probs: list[float] = field(default_factory=list)
     children: list['TokenNode'] = field(default_factory=list)
     parent_id: int | None = None
 
@@ -63,7 +63,7 @@ class Session:
         return list(reversed(path))
 
     def _compute_predictions_batch(self, chain: list[TokenNode]):
-        """Run a single forward pass and store top-5 predictions for every node in the chain."""
+        """Run a single forward pass and store top-k predictions for every node in the chain."""
         seq = [node.token_id for node in chain]
         tokens = t.tensor([seq], device=self.model.cfg.device)
         with t.no_grad():
@@ -71,14 +71,14 @@ class Session:
         for i, node in enumerate(chain):
             pos_logits = logits[0, i]
             probs = t.softmax(pos_logits, dim=-1)
-            top5 = t.topk(pos_logits, 20)
-            node.top5_token_ids = top5.indices.tolist()
-            node.top5_logits = top5.values.tolist()
-            node.top5_probs = probs[top5.indices].tolist()
-            node.top5_token_strs = [self.model.to_string(tid) for tid in top5.indices.tolist()]
+            topk = t.topk(pos_logits, 20)
+            node.topk_token_ids = topk.indices.tolist()
+            node.topk_logits = topk.values.tolist()
+            node.topk_probs = probs[topk.indices].tolist()
+            node.topk_token_strs = [self.model.to_string(tid) for tid in topk.indices.tolist()]
 
     def _compute_predictions(self, node_id: int):
-        """Run forward pass for the sequence ending at node_id, store top-5 predictions on the node."""
+        """Run forward pass for the sequence ending at node_id, store top-k predictions on the node."""
         node = self.nodes[node_id]
         seq = self._get_sequence_to(node_id)
         tokens = t.tensor([seq], device=self.model.cfg.device)
@@ -87,18 +87,18 @@ class Session:
         last_logits = logits[0, -1]  # (vocab,)
         probs = t.softmax(last_logits, dim=-1)
 
-        top5 = t.topk(last_logits, 20)
-        node.top5_token_ids = top5.indices.tolist()
-        node.top5_logits = top5.values.tolist()
-        node.top5_probs = probs[top5.indices].tolist()
-        node.top5_token_strs = [self.model.to_string(tid) for tid in top5.indices.tolist()]
+        topk = t.topk(last_logits, 20)
+        node.topk_token_ids = topk.indices.tolist()
+        node.topk_logits = topk.values.tolist()
+        node.topk_probs = probs[topk.indices].tolist()
+        node.topk_token_strs = [self.model.to_string(tid) for tid in topk.indices.tolist()]
 
     def append_top(self, node_id: int) -> int:
         """Append the argmax token as a child of node_id. Returns new node id."""
         parent = self.nodes[node_id]
-        assert parent.top5_token_ids, "No predictions computed for this node"
-        tok_id = parent.top5_token_ids[0]
-        tok_str = parent.top5_token_strs[0]
+        assert parent.topk_token_ids, "No predictions computed for this node"
+        tok_id = parent.topk_token_ids[0]
+        tok_str = parent.topk_token_strs[0]
         child = self._make_node(tok_id, tok_str, parent_id=node_id)
         parent.children.append(child)
         self._compute_predictions(child.id)
@@ -126,7 +126,7 @@ class Session:
         for _ in range(max_length):
             current_id = self.append_top(current_id)
             node = self.nodes[current_id]
-            if not node.top5_probs or node.top5_probs[0] < prob_cutoff:
+            if not node.topk_probs or node.topk_probs[0] < prob_cutoff:
                 break
         return current_id
 
@@ -149,9 +149,9 @@ class Session:
             "id": node.id,
             "token_id": node.token_id,
             "token_str": node.token_str,
-            "top5": [
+            "topk": [
                 {"token_id": tid, "token_str": ts, "logit": l, "prob": p}
-                for tid, ts, l, p in zip(node.top5_token_ids, node.top5_token_strs, node.top5_logits, node.top5_probs)
+                for tid, ts, l, p in zip(node.topk_token_ids, node.topk_token_strs, node.topk_logits, node.topk_probs)
             ],
             "children": [self._node_to_dict(c) for c in node.children],
         }

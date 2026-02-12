@@ -39,8 +39,8 @@ Uses `src/` layout since this is an installable package (not a flat research pro
 
 ### Token display
 - Tokens rendered as tiles on a 2D canvas
-- Hover a token tile to see: top-5 next-token predictions with logits and probabilities
-- Click a token from the top-5 list to force-append it
+- Hover a token tile to see: top-k next-token predictions with logits and probabilities
+- Click a token from the top-k list to force-append it
 
 ### Actions
 - **Append top token**: greedy decode, appends the argmax token
@@ -73,7 +73,7 @@ The function blocks (runs the Flask server) until the user closes it or hits Ctr
 
 - Model runs on whatever device it's already on. Don't move it.
 - Forward pass only (no `run_with_cache`). Just get logits at the last position.
-- The token tree is stored server-side as a tree data structure. Each node holds: token_id, token string, logits/probs for the top-5 next tokens.
+- The token tree is stored server-side as a tree data structure. Each node holds: token_id, token string, logits/probs for the top-k next tokens.
 - Flask serves both the API (JSON) and the static frontend files.
 - Use `webbrowser.open()` to launch the browser.
 - The server blocks (runs in the foreground). User hits Ctrl+C to stop. Simple and predictable.
@@ -83,6 +83,22 @@ The function blocks (runs the Flask server) until the user closes it or hits Ctr
 - `flask`
 - `transformer_lens` (peer dependency - user provides the model, don't pin a version)
 - `torch` (peer dependency)
+
+## TODOs
+
+### Bugs
+- Added tokens don't render on the canvas until you hover over them — canvas needs to redraw after mutations
+- `scrollToSelected()` is called in app.js but never defined — throws on every API call
+- `sample_until_branch` uses greedy decode (`append_top`) despite the name — should actually sample
+
+### Features
+- **Delete / prune branches**: ability to remove a node and its subtree from the tree
+- **Temperature control**: UI for setting sampling temperature
+- **Token search**: in the bottom-right preview panel, add a search box to search through the full vocabulary, not just show top-N predictions. Let the user find and append arbitrary tokens.
+- **Return activations on exit**: change the API so `acts = explore(model, ...)` is possible. Add a frontend button to select a token and "return" — the server exits and the function returns logits or an ActivationCache for that token. Requires switching from a bare forward pass to `run_with_cache` (at least for the selected token on exit).
+
+### Cleanup
+- ~~Rename all "top5" variables/references to reflect the actual top-k (currently 20). Update CLAUDE.md spec language too.~~ Done.
 
 ## Style
 

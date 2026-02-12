@@ -82,7 +82,6 @@ async function apiPost(endpoint, body) {
     tree = data.tree;
     selectedId = data.new_node_id;
     layout();
-    scrollToSelected();
     draw();
   } catch (e) {
     console.error("apiPost failed:", e);
@@ -145,7 +144,7 @@ function draw() {
   ctx.textBaseline = "middle";
   for (const ln of layoutNodes) {
     const isHovered = ln.id === hoveredId;
-    const eColor = entropyColor(ln.node.top5);
+    const eColor = entropyColor(ln.node.topk);
     ctx.fillStyle = isHovered ? brighten(eColor, 0.15) : eColor;
     ctx.fillRect(ln.x, ln.y, ln.w, ln.h);
     ctx.fillStyle = "#fff";
@@ -165,18 +164,18 @@ function draw() {
 }
 
 // --- Entropy color coding ---
-// Entropy of top-5 probs (renormalized). Maps [0, log(5)] to hue [220 (blue), 0 (red)].
+// Entropy of top-k probs (renormalized). Maps [0, log(k)] to hue [220 (blue), 0 (red)].
 // Uses muted saturation/lightness so tokens work as filled backgrounds with white text.
-function entropyColor(top5) {
-  if (!top5 || top5.length === 0) return theme.border;
-  const sum = top5.reduce((s, p) => s + p.prob, 0);
+function entropyColor(topk) {
+  if (!topk || topk.length === 0) return theme.border;
+  const sum = topk.reduce((s, p) => s + p.prob, 0);
   if (sum === 0) return theme.border;
   let H = 0;
-  for (const p of top5) {
+  for (const p of topk) {
     const q = p.prob / sum;
     if (q > 0) H -= q * Math.log(q);
   }
-  const maxH = Math.log(top5.length);
+  const maxH = Math.log(topk.length);
   const t = Math.min(H / maxH, 1);    // 0 = certain, 1 = uniform
   const hue = 220 * (1 - t);          // 220 (blue) → 0 (red)
   return `hsl(${hue}, 55%, 38%)`;
@@ -211,12 +210,12 @@ function hitTest(sx, sy) {
 // --- Tooltip ---
 function showTooltip(ln, sx, sy) {
   const node = ln.node;
-  if (!node.top5 || node.top5.length === 0) {
+  if (!node.topk || node.topk.length === 0) {
     tooltip.style.display = "none";
     return;
   }
   let html = '<div style="margin-bottom:6px;color:#888;">Next token predictions:</div>';
-  for (const p of node.top5.slice(0, numTopTokens)) {
+  for (const p of node.topk.slice(0, numTopTokens)) {
     const prob = (p.prob * 100).toFixed(1);
     const logit = p.logit.toFixed(2);
     html += `<div class="pred-row clickable" data-node-id="${node.id}" data-token-id="${p.token_id}">`;
@@ -343,12 +342,12 @@ function updatePreview() {
 
   // Build top-tokens table for the selected node
   const node = findNode(tree, selectedId);
-  if (!node || !node.top5 || node.top5.length === 0) {
+  if (!node || !node.topk || node.topk.length === 0) {
     previewTokens.innerHTML = '<div class="pt-header">No predictions</div>';
     return;
   }
   let html = `<div class="pt-header">Current token [${path.depth}]: "${escHtml(displayToken(node.token_str))}"</div><table>`;
-  for (const p of node.top5.slice(0, numTopTokens)) {
+  for (const p of node.topk.slice(0, numTopTokens)) {
     const prob = (p.prob * 100).toFixed(1);
     const logit = p.logit.toFixed(2);
     html += `<tr data-node-id="${node.id}" data-token-id="${p.token_id}">`;
