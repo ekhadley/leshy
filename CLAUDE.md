@@ -87,8 +87,6 @@ The function blocks (runs the Flask server) until the user closes it or hits Ctr
 ## TODOs
 
 ### Bugs
-- Added tokens don't render on the canvas until you hover over them — canvas needs to redraw after mutations
-- `scrollToSelected()` is called in app.js but never defined — throws on every API call
 - `sample_until_branch` uses greedy decode (`append_top`) despite the name — should actually sample
 
 ### Features
@@ -96,6 +94,7 @@ The function blocks (runs the Flask server) until the user closes it or hits Ctr
 - **Temperature control**: UI for setting sampling temperature
 - **Token search**: in the bottom-right preview panel, add a search box to search through the full vocabulary, not just show top-N predictions. Let the user find and append arbitrary tokens.
 - **Return activations on exit**: change the API so `acts = explore(model, ...)` is possible. Add a frontend button to select a token and "return" — the server exits and the function returns logits or an ActivationCache for that token. Requires switching from a bare forward pass to `run_with_cache` (at least for the selected token on exit).
+- **SAE feature support**: if the user passes a `HookedSAETransformer` instead of a `HookedTransformer`, show SAE feature info alongside token predictions (e.g. top active features, feature activations). Detect model type and enable this automatically.
 
 ### Cleanup
 - ~~Rename all "top5" variables/references to reflect the actual top-k (currently 20). Update CLAUDE.md spec language too.~~ Done.
