@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Leshy</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    --bg: #1a1a2e; --fg: #e0e0e0; --panel: #16213e; --border: #0f3460;
+    --accent: #e94560; --prob: #53a8e2; --muted: #666; --hover: #1a1a3e;
+    --shadow: rgba(0,0,0,0.5);
+    background: var(--bg); color: var(--fg); font-family: 'Consolas', 'Monaco', monospace; overflow: hidden;
+  }
+  body.light {
+    --bg: #f0f0f4; --fg: #222; --panel: #fff; --border: #bbb;
+    --accent: #c0213e; --prob: #1a6fb5; --muted: #999; --hover: #e8e8ee;
+    --shadow: rgba(0,0,0,0.15);
+  }
+
+  canvas { display: block; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+
+  #controls {
+    position: fixed; top: 12px; left: 12px; z-index: 10;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  #controls .row { display: flex; gap: 8px; }
+  #controls button {
+    background: var(--panel); border: 1px solid var(--border); color: var(--fg);
+    padding: 6px 14px; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 13px;
+  }
+  #controls button:hover { background: var(--hover); }
+  #controls button:disabled { opacity: 0.4; cursor: default; }
+
+  #controls input[type="number"] {
+    -moz-appearance: textfield; appearance: textfield;
+    background: var(--bg); border: 1px solid var(--border); color: var(--fg);
+    font-family: inherit; font-size: 13px; padding: 3px 0; border-radius: 3px;
+    text-align: center; outline: none; line-height: 1;
+  }
+  #controls input[type="number"]::-webkit-inner-spin-button,
+  #controls input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  #controls input[type="number"]:focus { border-color: var(--accent); }
+  #controls .ctrl-box {
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 6px 10px; border-radius: 4px; font-size: 13px;
+    display: flex; align-items: center; gap: 6px; align-self: flex-start;
+  }
+  #controls .ctrl-group {
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 8px 10px; border-radius: 4px; font-size: 13px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  #controls .ctrl-group .ctrl-label { color: var(--muted); font-size: 12px; }
+  #controls .ctrl-group .ctrl-row { display: flex; gap: 8px; align-items: center; }
+
+  #tooltip {
+    position: fixed; display: none; z-index: 20;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    padding: 10px 14px; font-size: 13px; pointer-events: none;
+    max-width: 320px; box-shadow: 0 4px 20px var(--shadow);
+  }
+  #tooltip .pred-row {
+    display: flex; justify-content: space-between; gap: 16px; padding: 2px 0;
+  }
+  #tooltip .pred-tok { color: var(--accent); font-weight: bold; }
+  #tooltip .pred-prob { color: var(--prob); }
+  #tooltip .pred-logit { color: var(--muted); }
+  #tooltip .pred-row.clickable { pointer-events: auto; cursor: pointer; padding: 4px 6px; border-radius: 3px; }
+  #tooltip .pred-row.clickable:hover { background: var(--hover); }
+
+  #preview {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+    background: var(--panel); border-top: 1px solid var(--border);
+    display: none; max-height: 30vh;
+  }
+  #preview.active { display: flex; }
+  #preview-text {
+    flex: 1; padding: 12px 16px; font-size: 14px; color: var(--fg);
+    white-space: pre-wrap; word-wrap: break-word; overflow-y: auto;
+    user-select: text;
+  }
+  #preview-tokens {
+    width: 320px; flex-shrink: 0; border-left: 1px solid var(--border);
+    padding: 8px 0; overflow-y: auto; font-size: 13px;
+  }
+  #preview-tokens .pt-header {
+    padding: 0 12px 6px; font-size: 12px;
+  }
+  #preview-tokens table { width: 100%; border-collapse: collapse; }
+  #preview-tokens tr { cursor: pointer; }
+  #preview-tokens tr:hover { background: var(--hover); }
+  #preview-tokens td { padding: 3px 12px; }
+  #preview-tokens .pt-tok { color: var(--accent); font-weight: bold; }
+  #preview-tokens .pt-prob { color: var(--prob); text-align: right; }
+  #preview-tokens .pt-logit { color: var(--muted); text-align: right; }
+
+  #info {
+    position: fixed; bottom: 12px; left: 12px; z-index: 10;
+    font-size: 12px; color: var(--muted);
+  }
+  #info.has-preview { bottom: auto; }
+</style>
+</head>
+<body>
+<div id="controls">
+  <div class="row">
+    <button id="btn-top" disabled>Append Top Token</button>
+    <button id="btn-sample" disabled>Sample Token</button>
+  </div>
+  <label class="ctrl-box">
+    Top-k <input id="input-topk" type="number" min="1" max="20" value="5" style="width:42px;">
+  </label>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Sample until branch</div>
+    <div class="ctrl-row">
+      <label class="ctrl-row">P cutoff <input id="input-prob-cutoff" type="number" min="0" max="1" step="0.05" value="0.9" style="width:52px;"></label>
+      <label class="ctrl-row">Max len <input id="input-max-length" type="number" min="1" max="500" value="50" style="width:52px;"></label>
+    </div>
+    <button id="btn-sample-until-branch" disabled style="width:100%;">Run</button>
+  </div>
+</div>
+<button id="btn-theme" title="Toggle theme" style="
+  position:fixed; top:12px; right:12px; z-index:10;
+  background:var(--panel); border:1px solid var(--border); color:var(--fg);
+  width:34px; height:34px; border-radius:50%; cursor:pointer; font-size:18px;
+  display:flex; align-items:center; justify-content:center;
+">&#9790;</button>
+<button id="btn-sort" title="Sort: earliest branches closest to trunk" style="
+  position:fixed; top:52px; right:12px; z-index:10;
+  background:var(--panel); border:1px solid var(--border); color:var(--fg);
+  width:34px; height:34px; border-radius:50%; cursor:pointer; font-size:16px;
+  display:flex; align-items:center; justify-content:center;
+">&#8645;</button>
+<div id="tooltip"></div>
+<div id="info">Scroll to zoom. Drag to pan. Click a token to select it.</div>
+<canvas id="canvas"></canvas>
+<div id="preview">
+  <div id="preview-text"></div>
+  <div id="preview-tokens"></div>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
